@@ -11,6 +11,9 @@ The Roboto and Roboto Mono fonts (vendored in `src/lcd_qubes/assets`) are distri
 
 License text for each component is available inside the vendoring directory.
 
+## Sample result
+
+![A picture of the LCD display with the dashboard](img/large-1.jpg)
 
 ## Layout
 
