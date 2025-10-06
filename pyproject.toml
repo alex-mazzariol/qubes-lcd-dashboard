@@ -1,0 +1,52 @@
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lcd-qubes"
+version = "2.1.0"
+description = "Qubes USB LCD dashboard"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Alex Mazzariol"}]
+dependencies = [
+    "pyserial>=3.5",
+    "numpy>=1.26",
+    "Pillow>=10.0"
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "ruff>=0.4.0", "mypy>=1.8"]
+
+[project.scripts]
+lcd-qubes = "lcd_qubes.app:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+select = ["E","F","I","N","UP","B"]
+ignore = ["E203"]
+
+[tool.mypy]
+python_version = "3.9"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+strict_optional = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["lcd_qubes", "library*"]
+
+[tool.setuptools.package-data]
+lcd_qubes = [
+  "assets/*.ttf",
+  "assets/*.txt",
+]

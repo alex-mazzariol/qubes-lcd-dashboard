@@ -1,0 +1,61 @@
+syntax: glob
+
+log.txt
+
+# --- Python bytecode / caches ---
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- C extensions ---
+*.so
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Packaging / build ---
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.wheelhouse/
+
+# --- Logs ---
+*.log
+
+# --- Test / coverage / tooling caches ---
+.tox/
+.nox/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.cache/
+.mypy_cache/
+.pyre/
+.pytype/
+.dmypy.json
+.ruff_cache/
+.pyright/
+.hypothesis/
+
+# --- Jupyter (if any) ---
+.ipynb_checkpoints/
+*.ipynb
+
+# --- Environment files ---
+.env
+.env.*
+
+# --- Editors / IDEs ---
+.vscode/
+.idea/
+*.iml
+*.sublime-*
+
+# --- OS cruft ---
+.DS_Store
+Thumbs.db
