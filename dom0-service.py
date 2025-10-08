@@ -61,16 +61,27 @@ def ups():
     return {"ups": {"load_pct": load, "runtime_min": runtime_min}}
 
 def qubes():
+    # How many VMs are currently running
     running_txt = run_text("qvm-ls --running --raw-list", timeout=3)
     running = len([l for l in running_txt.splitlines() if l.strip()])
-    upd = []
-    fld = run_text("qvm-ls --all --fields NAME,UPDATE-AVAILABLE --raw-data --separator=|", timeout=3)
-    if fld:
-        for line in fld.splitlines():
-            parts = [p.strip() for p in line.split("|")]
-            if len(parts) == 2 and parts[1] and parts[1].lower() not in ("", "no", "0", "false"):
-                upd.append(parts[0])
-    return {"qubes": {"running": running, "needs_update": upd}}
+
+    # Figure out which VMs (TemplateVMs + AdminVM/dom0) report updates-available
+    toupdate = []
+
+    raw = run_text("qvm-ls --raw-data", timeout=3)
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        # qvm-ls --raw-data is pipe-separated, VM name is the first field
+        vmname = line.split("|", 1)[0]
+
+        # We only care about TemplateVMs and the AdminVM (dom0)
+        if ("TemplateVM" in line) or ("AdminVM" in line):
+            out = run_args(["qvm-features", vmname, "updates-available"], timeout=3).strip()
+            if out in ("1", "true", "True", "yes", "Yes"):
+                toupdate.append(vmname)
+
+    return {"qubes": {"running": running, "needs_update": toupdate}}
 
 def _df_pct_used(txt: str):
     for line in txt.splitlines():
