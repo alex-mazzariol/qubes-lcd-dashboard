@@ -1,6 +1,6 @@
 # Qubes LCD Dashboard
 
-A refactored, modular skeleton for your Qubes OS + USB LCD dashboard.
+A simple service for Qubes OS to drive an USB LCD dashboard.
 
 Due to the very nature of Qubes OS, some design choices might not reflect the optimal focus of each individual workstation build: this is why this repository is not to be intended as a finished product. I encourage each interested person in budgeting the effort to customize, if slightly, this software to each individual use case.
 
@@ -43,7 +43,7 @@ The following instructions are valid and tested on Qubes R4.2, and should most l
 
 Top-level steps:
  * copy dom0-service.py in dom0 and have it reachable by the Qube that will display the dashboard
- * copy the dashboard in the Qube that will connect to the display and set it as a systemd unit
+ * copy the dashboard service in the Qube that will connect to the display and set it as a systemd unit
  * customize everything as needed
 
 ## Dom0
