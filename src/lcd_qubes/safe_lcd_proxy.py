@@ -1,6 +1,11 @@
 from library.lcd.lcd_comm_rev_a import LcdCommRevA, Orientation
-from typing import Tuple, Any, Callable
+from typing import Tuple, Any, Callable, Optional
 import threading
+import logging
+
+from PIL import Image
+
+logger = logging.getLogger(__name__)
 
 class SafeLcdProxy:
     """Thread-safe, failure-aware wrapper around LcdCommRevA.
@@ -13,6 +18,7 @@ class SafeLcdProxy:
     def __init__(self, lcd: LcdCommRevA, lock: threading.RLock):
         self._lcd = lcd
         self.lock = lock  # exposed for cooperative try-acquire
+        self._closing = threading.Event()
 
     # --- helpers ---
     def _guard(self, fn: Callable[..., Any], *a: Any, **kw: Any) -> Any:
@@ -25,7 +31,55 @@ class SafeLcdProxy:
     def _call(self, name: str, *a: Any, **kw: Any) -> Any:
         meth = getattr(self._lcd, name)
         with self.lock:
+            if self._closing.is_set():
+                return None
             return self._guard(meth, *a, **kw)
+
+    def shutdown(self, image: Optional[Image.Image] = None, brightness: int = 10,
+                 timeout: float = 4.0) -> bool:
+        """Stop other writers and finish USB cleanup within a bounded wait.
+
+        A daemon worker also bounds lock acquisition and driver/OS calls that
+        might hang despite the serial write timeout. systemd is the final bound.
+        """
+        self._closing.set()
+        succeeded = threading.Event()
+
+        def finish() -> None:
+            with self.lock:
+                try:
+                    if image is None:
+                        self._lcd.DisplayPILImage(Image.new("RGB", (320, 480)), 0, 0)
+                        self._lcd.SetBrightness(0)
+                        self._lcd.ScreenOff()
+                    else:
+                        self._lcd.DisplayPILImage(image, 0, 0)
+                        self._lcd.SetBrightness(brightness)
+                        self._lcd.ScreenOn()
+                    self._lcd.lcd_serial.flush()
+                    succeeded.set()
+                except Exception:
+                    logger.exception("Could not send the final LCD frame; trying to turn it off")
+                    for action, args in ((self._lcd.SetBrightness, (0,)),
+                                         (self._lcd.ScreenOff, ()),
+                                         (self._lcd.lcd_serial.flush, ())):
+                        try:
+                            action(*args)
+                        except Exception:
+                            logger.exception("LCD shutdown fallback failed")
+                finally:
+                    try:
+                        self._lcd.closeSerial()
+                    except Exception:
+                        logger.exception("Could not close the LCD serial port")
+
+        worker = threading.Thread(target=finish, name="lcd-shutdown", daemon=True)
+        worker.start()
+        worker.join(timeout)
+        if worker.is_alive():
+            logger.error("LCD cleanup exceeded %.1f seconds; exiting", timeout)
+            return False
+        return succeeded.is_set()
 
     # --- wrapped methods used by the app ---
     def InitializeComm(self) -> None: self._call("InitializeComm")

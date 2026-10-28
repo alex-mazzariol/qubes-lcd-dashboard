@@ -37,6 +37,38 @@ License text for each component is available inside the vendoring directory.
 
 Get a subtle heads-up before the next quarter-hour (handy reminder for work meetings, that are usually aligned to the quarter hour). It is enabled by default, with brightness cycling of 1Hz for 20 seconds. Tune parameters in config.py or by command line.
 
+## Shutdown display
+
+On SIGTERM (including a normal VM shutdown or `systemctl --user stop lcd-qubes`)
+or Ctrl+C, the app replaces the dashboard with **DASHBOARD OFFLINE / Display is
+uncontrolled / No live data**. This frame stays visible if the USB display remains
+powered. Add `--shutdown-screen blank` to the service's `ExecStart` to send a black
+frame and turn off the backlight instead.
+
+Cleanup blocks further dashboard/blinker writes, sends the final frame, drains
+the serial output, and closes the port. Serial writes have a one-second timeout;
+the app waits at most four seconds for display cleanup and one additional second
+for background threads. The supplied systemd user unit allows ten seconds for
+the process to stop, so no separate shutdown inhibitor or fixed sleep is needed.
+Failures are logged to the service journal, with a best-effort backlight-off
+fallback if the final frame fails.
+
+After updating an existing installation, copy the unit and restart the service:
+
+```sh
+install -m 0644 systemd/lcd-qubes.service ~/.config/systemd/user/lcd-qubes.service
+systemctl --user daemon-reload
+systemctl --user restart lcd-qubes.service
+```
+
+To test with the display attached, run `systemctl --user stop lcd-qubes.service`,
+check the offline screen, then run `systemctl --user start lcd-qubes.service`.
+Use `journalctl --user -u lcd-qubes.service -n 50` to inspect any cleanup failures.
+Also test a normal shutdown of the display Qube. USB must remain attached until
+cleanup finishes: a forced VM kill, power loss, or stopping the USB backend Qube
+first cannot be handled by this application. The user service cannot control
+shutdown ordering between Qubes.
+
 
 # Installation
 The following instructions are valid and tested on Qubes R4.2, and should most likely work on R4.3.

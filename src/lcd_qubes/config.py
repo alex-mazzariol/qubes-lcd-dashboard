@@ -8,6 +8,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--port", default="AUTO", help="Serial/USB port for the LCD (or AUTO)")
     ap.add_argument("--brightness", type=int, default=10, help="LCD brightness 0-10")
     ap.add_argument("--log-level", default="INFO", help="Python logging level")
+    ap.add_argument("--shutdown-screen", choices=["offline", "blank"], default="offline",
+                    help="Final display state on shutdown (default: offline message)")
     # Quarter-hour blink options
     ap.add_argument("--blink-quarter", default=True, help="Blink backlight each quarter hour")
     ap.add_argument("--blink-duration", type=float, default=15.0, help="Blink duration in seconds")

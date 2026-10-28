@@ -4,11 +4,16 @@ from __future__ import annotations
 import signal
 import threading
 import sys
+import logging
+import time
 from importlib.resources import files, as_file
 from typing import Optional
 
 from lcd_qubes.safe_lcd_proxy import SafeLcdProxy
-from library.lcd.lcd_comm_rev_a import LcdCommRevA, Orientation
+from library.lcd.lcd_comm_rev_a import Orientation
+
+from .lcd import DashboardLcd
+from .shutdown import offline_image
 
 from .config import parse_args
 from .dashboard import (
@@ -52,7 +57,7 @@ def main() -> None:
     lcd_lock = threading.RLock()
 
     port = getattr(args, "port", None) or "AUTO"
-    raw_lcd = LcdCommRevA(com_port=port, display_width=320, display_height=480)
+    raw_lcd = DashboardLcd(com_port=port, display_width=320, display_height=480)
     lcd = SafeLcdProxy(raw_lcd, lcd_lock)
 
     blinker: Optional[QuarterHourBlinker] = None
@@ -119,20 +124,24 @@ def main() -> None:
         while not stop.wait(FRAME_MAX_DELAY):
             try:
                 dash.draw()
-            except RuntimeError as e:
+            except RuntimeError:
+                logging.getLogger(__name__).exception("Dashboard drawing failed")
                 exit_code = 1
                 break
 
     finally:
+        stop.set()
         try:
-            lcd.ScreenOff()
+            final_image = offline_image() if args.shutdown_screen == "offline" else None
+        except Exception:
+            logging.getLogger(__name__).exception("Cannot render offline screen; blanking instead")
+            final_image = None
+        try:
+            lcd.shutdown(final_image, brightness=args.brightness)
         finally:
-            stop.set()
-            for m in monitors:
-                m.join(timeout=1.0)
-            try:
-                _ = blinker and blinker.join(timeout=1.0)
-            except NameError:
-                pass
+            # All workers share one grace period, rather than one per monitor.
+            deadline = time.monotonic() + 1.0
+            for worker in [*monitors, *([blinker] if blinker else [])]:
+                worker.join(timeout=max(0.0, deadline - time.monotonic()))
         if exit_code:
             sys.exit(exit_code)
